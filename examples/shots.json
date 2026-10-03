@@ -1,0 +1,22 @@
+{
+  "shots": [
+    {
+      "name": "场景01_镜头001",
+      "scene_number": 1,
+      "shot_number": 1,
+      "prompt": "请填写第一镜头的完整提示词。",
+      "duration_seconds": 5,
+      "images": [],
+      "audios": []
+    },
+    {
+      "name": "场景01_镜头002",
+      "scene_number": 1,
+      "shot_number": 2,
+      "prompt": "请填写第二镜头的完整提示词。",
+      "duration_seconds": 7,
+      "images": [],
+      "audios": []
+    }
+  ]
+}
