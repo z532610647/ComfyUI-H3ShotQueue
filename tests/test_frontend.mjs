@@ -149,3 +149,36 @@ assert.deepEqual(activeOrder(),['a.png','b.png','c.png']);
 assert.equal(JSON.parse(node.widgets[0].value)[0].prompt,'keep prompt');
 node.onRemoved();
 console.log('PASS: click order overrides imported/upload slots; reselect appends; order survives reload; prompt preserved');
+// Clearing one shared library removes all shot references without affecting the other.
+const clearFixture=[
+    {name:'镜头 1',prompt:'保留第一镜提示词',duration_seconds:5,images:['a.png','b.png'],images_enabled:[true,false],audios:['voice.wav']},
+    {name:'镜头 2',prompt:'保留第二镜提示词',duration_seconds:7,images:['b.png'],audios:['voice.wav','voice2.wav']}
+];
+function loadClearFixture(){
+    node.widgets[0].value=JSON.stringify(clearFixture);
+    node.properties.h3_asset_library={images:['a.png','b.png','unused.png'],audios:['voice.wav','voice2.wav','unused.wav']};
+    node.onConfigure();
+    return new Promise(resolve=>setImmediate(resolve));
+}
+function clearButton(role){return descendants(node._h3Editor).find(e=>e.dataset?.role===role);}
+await loadClearFixture();
+clearButton('clear-images').onclick();
+let cleared=JSON.parse(node.widgets[0].value);
+assert.deepEqual(node.properties.h3_asset_library.images,[]);
+assert.ok(cleared.every(s=>s.images.length===0&&s.images_enabled.length===0));
+assert.deepEqual(cleared.map(s=>s.audios),clearFixture.map(s=>s.audios));
+assert.equal(clearButton('clear-images').disabled,true);
+node.onConfigure();await new Promise(resolve=>setImmediate(resolve));
+assert.deepEqual(node.properties.h3_asset_library.images,[]);
+clearButton('clear-audios').onclick();
+cleared=JSON.parse(node.widgets[0].value);
+assert.ok(cleared.every(s=>s.audios.length===0));
+assert.deepEqual(cleared.map(s=>[s.name,s.prompt,s.duration_seconds]),clearFixture.map(s=>[s.name,s.prompt,s.duration_seconds]));
+assert.equal(clearButton('clear-all-assets').disabled,true);
+await loadClearFixture();
+clearButton('clear-all-assets').onclick();
+cleared=JSON.parse(node.widgets[0].value);
+assert.deepEqual(node.properties.h3_asset_library,{images:[],audios:[]});
+assert.ok(cleared.every(s=>s.images.length===0&&s.audios.length===0));
+node.onRemoved();
+console.log('PASS: clear shared images/audio separately or together; all-shot references cleared; reload stays empty; prompts/durations retained');

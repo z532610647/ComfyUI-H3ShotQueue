@@ -186,7 +186,7 @@ async function editor(node) {
       .h3-inline-editor .h3-media-row img{flex:none}
       .h3-inline-editor .h3-media-row input[type=checkbox]{width:18px;height:18px}
       `,dialog);
-    element("h3", "H3 分镜队列 v4.16 · 修改自动保存到节点", dialog);
+    element("h3", "H3 分镜队列 v4.17 · 修改自动保存到节点", dialog);
     const sizing=element('div',undefined,dialog);sizing.className='h3-media-row';
     element('span','编辑区高度',sizing);
     const heightInput=element('input',undefined,sizing);heightInput.type='number';heightInput.min='360';heightInput.max='2400';heightInput.step='40';heightInput.value=String(node.properties?.h3_panel_height||720);heightInput.style.width='90px';heightInput.dataset.role='panel-height';
@@ -239,6 +239,11 @@ async function editor(node) {
     for(const key of ['images','audios']) {
         library[key]=[...new Set([...(library[key]||[]),...shots.flatMap(s=>(s[key]||[]).filter(Boolean))])];
     }
+    const clearAll=element('button','一键清空全部素材',dialog);
+    clearAll.dataset.role='clear-all-assets';
+    clearAll.title='清空共享图片、音频及所有镜头引用；保留磁盘文件';
+    clearAll.onclick=()=>clearLibrary(['images','audios']);
+    const clearButtons={};
 
     const importing=element('details',undefined,dialog);
     element('summary','批量导入镜头 · JSON / ZIP',importing);
@@ -305,6 +310,8 @@ async function editor(node) {
         continueButton.textContent=shots.length ? `从镜头 ${index+1}/${shots.length} 生成到最后` : "暂无镜头";
         continueButton.disabled=!shots.length || uploading;
         singleButton.disabled=!shots.length || uploading;
+        clearAll.disabled=uploading||!library.images.length&&!library.audios.length;
+        for(const key of ['images','audios'])if(clearButtons[key])clearButtons[key].disabled=uploading||!library[key].length;
     }
     dialog.oninput = event => { if (event.target !== selector && event.target.type !== "file") persist(); };
     dialog.onchange = event => { if (event.target !== selector && event.target.type !== "file") persist(); };
@@ -351,6 +358,20 @@ async function editor(node) {
         render();persist();
         info.textContent='已移除素材及所有镜头引用，磁盘文件保留。请检查提示词中的素材编号。';
     }
+    function clearLibrary(keys) {
+        if(uploading)return;
+        flush();
+        for(const key of keys){
+            library[key]=[];
+            for(const shot of shots){
+                shot[key]=[];
+                if(key==='images')shot.images_enabled=[];
+            }
+        }
+        render();persist();
+        const label=keys.length===2?'图片和音频':keys[0]==='images'?'图片':'音频';
+        info.textContent=`已清空共享${label}及所有镜头对应引用，磁盘文件保留。`;
+    }
     function uploadControls(key,label,container) {
             const row=element('div',undefined,container);row.className='h3-media-row';
             const upload=element('input',undefined,row);upload.type='file';upload.multiple=true;upload.accept=key==='images'?'image/*':'audio/*';upload.dataset.role='upload-'+key;
@@ -360,6 +381,12 @@ async function editor(node) {
             for(const path of assets[key]){const option=element('option',path,existing);option.value=path;}
             const addExisting=element('button','加入共享库',undefined);row.append(addExisting);addExisting.dataset.role='add-'+key;
             addExisting.onclick=()=>{if(uploading||!existing.value)return;flush();addShared(key,existing.value);render();persist();};
+            const clear=element('button',`一键清空${label}`,row);
+            clear.dataset.role='clear-'+key;
+            clear.title=`清空共享${label}及所有镜头对应引用；保留磁盘文件`;
+            clear.disabled=uploading||!library[key].length;
+            clear.onclick=()=>clearLibrary([key]);
+            clearButtons[key]=clear;
             const drop=element('div',`拖入多份${label}统一上传；相同内容自动复用`,container);
             Object.assign(drop.style,{padding:'10px',border:'1px dashed #64748b',margin:'6px 0'});
             drop.ondragover=e=>{e.preventDefault();e.stopPropagation();};
