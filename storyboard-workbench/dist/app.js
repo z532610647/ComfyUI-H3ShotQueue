@@ -154,23 +154,35 @@ function renderOutline(){
  if(!available.has(outlineAnchor))outlineAnchor='';
  $('#jump-shots').innerHTML=p.shots.map(s=>`<option value="${esc(s.uid)}" ${s.uid===active?'selected':''}>${esc(shotLabel(s))}</option>`).join('');
  const outline=$('#outline'), scrollTop=outline.scrollTop;
- outline.innerHTML=`<div class="outline-heading"><div class="outline-title"><h2>镜头目录 · ${p.shots.length}</h2><button id="outline-select" aria-pressed="false" ${p.shots.length?'':'hidden'}>多选</button></div><div class="outline-tools" hidden><button id="outline-batch">改场次 / 镜号</button><small id="outline-count" aria-live="polite"></small></div></div>`+p.shots.map(s=>`<div class="outline-row"><input type="checkbox" data-select-shot="${esc(s.uid)}" aria-label="选择镜头 ${esc(shotLabel(s))}" title="按住 Shift 勾选连续镜头"><a href="#shot-${esc(s.uid)}" data-jump="${esc(s.uid)}" class="${active===s.uid?'active':''}">${esc(shotLabel(s))}<small>${esc(s.text.slice(0,24))}</small></a></div>`).join('');
+ outline.innerHTML=`<div class="outline-heading"><div class="outline-title"><h2>镜头目录 · ${p.shots.length}</h2><button id="outline-select" aria-pressed="false" ${p.shots.length?'':'hidden'}>多选</button></div><div class="outline-tools" hidden><button id="outline-batch">改场次 / 镜号</button><small id="outline-count" aria-live="polite"></small></div></div>`+p.shots.map(s=>`<div class="outline-row"><a href="#shot-${esc(s.uid)}" data-jump="${esc(s.uid)}" class="${active===s.uid?'active':''}">${esc(shotLabel(s))}<small>${esc(s.text.slice(0,24))}</small></a></div>`).join('');
  syncOutlineSelection();
  outline.scrollTop=scrollTop;
 }
 function syncOutlineSelection(){
- for(const checkbox of $('#outline').querySelectorAll('[data-select-shot]'))
-  checkbox.checked=outlineSelection.has(checkbox.dataset.selectShot);
+
  const count=outlineSelection.size;
  const outline=$('#outline'), toggle=$('#outline-select');
  outline.classList.toggle('is-selecting',outlineSelecting);
+ for(const row of outline.querySelectorAll('[data-jump]')){
+  const selected=outlineSelection.has(row.dataset.jump);
+  row.classList.toggle('is-selected',selected);
+  if(outlineSelecting){
+   row.setAttribute('role','button');
+   row.setAttribute('aria-pressed',String(selected));
+   row.title='点击选中，Shift 点击连选';
+  }else{
+   row.removeAttribute('role');
+   row.removeAttribute('aria-pressed');
+   row.removeAttribute('title');
+  }
+ }
  toggle.setAttribute('aria-pressed',String(outlineSelecting));
  toggle.textContent=outlineSelecting?'退出':'多选';
  outline.querySelector('.outline-tools').hidden=!outlineSelecting||!count;
  $('#outline-count').textContent=count?'已选 '+count+' 镜':'';
 }
 $('#outline').addEventListener('click',e=>{
- const id=e.target.dataset.selectShot;
+ const id=e.target.closest('[data-jump]')?.dataset.jump;
  if(e.target.id==='outline-batch'){openBatch(null,outlineSelection);return;}
  if(e.target.id==='outline-select'){
   outlineSelecting=!outlineSelecting;
@@ -178,12 +190,15 @@ $('#outline').addEventListener('click',e=>{
   syncOutlineSelection();
   return;
  }
- if(!id)return;
+ if(!id||!outlineSelecting)return;
+ e.preventDefault();
+ e.stopPropagation();
+ const selecting=!outlineSelection.has(id);
  const end=p.shots.findIndex(s=>s.uid===id);
  const anchor=e.shiftKey&&outlineAnchor?p.shots.findIndex(s=>s.uid===outlineAnchor):-1;
  const start=anchor<0?end:anchor;
  for(const s of p.shots.slice(Math.min(start,end),Math.max(start,end)+1)){
-  if(e.target.checked)outlineSelection.add(s.uid);
+  if(selecting)outlineSelection.add(s.uid);
   else outlineSelection.delete(s.uid);
  }
  if(anchor<0)outlineAnchor=id;
@@ -268,6 +283,12 @@ let pendingDrag=null;document.addEventListener('dragend',()=>{pendingDrag=null;}
 document.addEventListener('dragstart',e=>{const card=e.target.closest('[data-binding]'),handle=e.target.closest('.handle'),asset=e.target.closest('.asset');if(!card&&!handle&&!asset)return;const payload=card?{type:'binding',shot:card.closest('[data-shot]').dataset.shot,index:+card.dataset.binding}:handle?{type:'shot',shot:handle.closest('[data-shot]').dataset.shot}:{type:'asset',asset:asset.dataset.asset};pendingDrag=payload;e.dataTransfer.setData('application/x-manuscript',JSON.stringify(payload));e.dataTransfer.setData('text/plain',JSON.stringify(payload));status('拖动到目标镜头或参考图位置后松开。');e.dataTransfer.effectAllowed='copyMove';});
 document.addEventListener('dragover',e=>{if(e.target.closest('[data-shot],#library-drop,#library-content')){e.preventDefault();e.dataTransfer.dropEffect=pendingDrag?.shot===e.target.closest('[data-shot]')?.dataset.shot&&pendingDrag?'move':'copy';}});
 document.addEventListener('drop',async e=>{const section=e.target.closest('[data-shot]'),s=p.shots.find(s=>s.uid===section?.dataset.shot);if(!section&&!e.target.closest('#library-drop,#library-content'))return;e.preventDefault();const lane=e.target.closest('[data-lane]')?.dataset.lane,libraryLane=e.target.closest('[data-library-lane]')?.dataset.libraryLane;if(e.dataTransfer.files.length){return ingest([...e.dataTransfer.files],s,lane,libraryLane);}const text=e.dataTransfer.getData('application/x-manuscript');if(!text&&!pendingDrag)return;const x=text?JSON.parse(text):pendingDrag;if(libraryLane&&x.type==='asset'){change(()=>{const a=p.media.find(a=>a.id===x.asset);if(a.kind==='image'){a.category=laneRole(a,libraryLane);for(const mirror of p.shots)for(const binding of mirror.bindings)if(binding.assetId===a.id)binding.role=a.category;}});status('已调整素材分类和相关镜头用途，可撤销。');return;}if(!s)return;change(()=>{if(x.type==='shot'){const from=p.shots.find(a=>a.uid===x.shot);p.shots=C.move(p.shots,from,s);}if(x.type==='asset')bind(s,p.media.find(a=>a.id===x.asset),lane);if(x.type==='binding'){const from=p.shots.find(a=>a.uid===x.shot),binding=from.bindings[x.index],target=e.target.closest('[data-binding]');if(lane&&from===s){const a=p.media.find(a=>a.id===binding.assetId);if(isReference(binding)!==(lane==='reference'))binding.role=laneRole(a,lane);}if(from===s&&target){const i=+target.dataset.binding;s.bindings=C.move(s.bindings,binding,s.bindings[i]);}else if(from!==s&&!s.bindings.some(b=>b.assetId===binding.assetId))s.bindings.push({...structuredClone(binding),role:lane?laneRole(p.media.find(a=>a.id===binding.assetId),lane):binding.role});}});status('已调整镜头或参考顺序，可撤销。');});
+$('#outline').addEventListener('keydown',e=>{
+ if(e.key===' '&&outlineSelecting&&e.target.matches('[data-jump]')){
+  e.preventDefault();
+  e.target.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,shiftKey:e.shiftKey}));
+ }
+});
 const batchForm=$('#batch-form');
 let batchSelection=null;
 function openBatch(from,selected){
