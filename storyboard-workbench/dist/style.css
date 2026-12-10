@@ -62,13 +62,18 @@ img[data-media-state="failed"]{cursor:pointer;outline:1px dashed #994d3f;outline
 #batch-preview li { padding:3px 0; overflow-wrap:anywhere; }
 #batch-preview:empty { display:none; }
 @media(max-width:540px) { .batch-fields { grid-template-columns:1fr; } }
-.outline-heading { position:sticky; top:0; z-index:1; padding:4px 0 6px; background:#edf0f3; }
-.outline-heading h2 { margin:2px 0 5px; }
-.outline-tools { display:flex; gap:4px; flex-wrap:wrap; }
+.outline-heading { position:sticky; top:0; z-index:1; padding:3px 0 7px; background:#edf0f3; }
+.outline-title { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+.outline-title h2 { margin:0; letter-spacing:0; }
+#outline-select { padding:2px 5px; border-color:transparent; background:transparent; color:#536b81; font-size:12px; white-space:nowrap; }
+#outline-select:hover, #outline-select[aria-pressed=true] { background:#e0e8ef; color:#244863; }
+.outline-tools { display:flex; flex-wrap:wrap; align-items:center; gap:3px 6px; margin-top:5px; }
 .outline-tools[hidden], .batch-fields label[hidden] { display:none; }
-.outline-tools button { font-size:12px; padding:4px 6px; white-space:nowrap; }
-.outline-tools small { flex-basis:100%; }
-.outline-row { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; }
-.outline-row input { cursor:pointer; margin:0 3px 0 1px; }
-.outline-row:has(input:checked) { background:#e4edf5; }
-.outline-row a { min-width:0; overflow-wrap:anywhere; padding-left:6px; }
+#outline-batch { padding:3px 5px; background:#e4edf5; border-color:#c5d6e5; color:#244863; font-size:12px; white-space:nowrap; }
+#outline-count { font-size:11px; color:#526b81; }
+.outline-row { border-radius:6px; }
+.outline-row input { display:none; }
+.is-selecting .outline-row { display:grid; grid-template-columns:22px minmax(0,1fr); align-items:center; }
+.is-selecting .outline-row input { display:block; width:13px; height:13px; margin:auto; accent-color:var(--accent); cursor:pointer; }
+.is-selecting .outline-row:has(input:checked) { background:#e0ebf5; }
+.is-selecting .outline-row a { min-width:0; padding-left:4px; overflow-wrap:anywhere; }

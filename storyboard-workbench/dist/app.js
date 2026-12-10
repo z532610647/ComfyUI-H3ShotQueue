@@ -146,15 +146,15 @@ function renderShot(s){return`<section class="shot" id="shot-${s.uid}" data-shot
 function extraReferences(s){return ['dialogue','camera_video'].map(kind=>{const video=kind==='camera_video',arr=s[kind]||[],candidates=p.media.filter(a=>a.kind===(video?'video':'audio')&&!arr.some(x=>x.assetId===a.id));return `<details class="shot-extra"><summary>${video?'运镜参考':'对白参考'}${arr.length?' · '+arr.length:''}</summary><div class="extra-references"><button data-action="choose-extra" data-kind="${kind}">＋ 添加文件</button>${arr.map((r,i)=>{const a=p.media.find(x=>x.id===r.assetId);return a?`<div class="extra-reference"><strong>${esc(a.name)}</strong><button data-action="remove-extra" data-kind="${kind}" data-index="${i}">移除</button><${video?'video':'audio'} controls preload="metadata" data-media="${a.id}"></${video?'video':'audio'}><input data-extra-kind="${kind}" data-extra-index="${i}" data-extra-field="note" value="${esc(r.note||'')}" placeholder="${video?'参考内容：运镜 / 表演 / 深度':'人物、对应台词或使用说明'}" aria-label="${video?'视频参考说明':'对白说明'}"></div>`:`<p>素材缺失</p>`;}).join('')}<select class="extra-picker" data-kind="${kind}" aria-label="${video?'选择已有参考视频':'选择已有对白音频'}"><option value="">＋ 选择已有${video?'视频':'音频'}</option>${candidates.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></div></details>`;}).join('');}
 function shotLabel(s){return s.scene&&!s.id.startsWith(s.scene+'-')?s.scene+' · '+s.id:s.id;}
 const outlineSelection=new Set();
-let outlineProject='', outlineAnchor='';
+let outlineProject='', outlineAnchor='', outlineSelecting=false;
 function renderOutline(){
- if(outlineProject!==p.uid){outlineSelection.clear();outlineAnchor='';outlineProject=p.uid;}
+ if(outlineProject!==p.uid){outlineSelection.clear();outlineAnchor='';outlineSelecting=false;outlineProject=p.uid;}
  const available=new Set(p.shots.map(s=>s.uid));
  for(const id of outlineSelection)if(!available.has(id))outlineSelection.delete(id);
  if(!available.has(outlineAnchor))outlineAnchor='';
  $('#jump-shots').innerHTML=p.shots.map(s=>`<option value="${esc(s.uid)}" ${s.uid===active?'selected':''}>${esc(shotLabel(s))}</option>`).join('');
  const outline=$('#outline'), scrollTop=outline.scrollTop;
- outline.innerHTML=`<div class="outline-heading"><h2>镜头目录 · ${p.shots.length}</h2><div class="outline-tools" ${p.shots.length?'':'hidden'}><button id="outline-batch">修改所选</button><button id="outline-clear">取消勾选</button><small id="outline-count" aria-live="polite"></small></div></div>`+p.shots.map(s=>`<div class="outline-row"><input type="checkbox" data-select-shot="${esc(s.uid)}" aria-label="选择镜头 ${esc(shotLabel(s))}" title="按住 Shift 勾选连续镜头"><a href="#shot-${esc(s.uid)}" data-jump="${esc(s.uid)}" class="${active===s.uid?'active':''}">${esc(shotLabel(s))}<small>${esc(s.text.slice(0,24))}</small></a></div>`).join('');
+ outline.innerHTML=`<div class="outline-heading"><div class="outline-title"><h2>镜头目录 · ${p.shots.length}</h2><button id="outline-select" aria-pressed="false" ${p.shots.length?'':'hidden'}>多选</button></div><div class="outline-tools" hidden><button id="outline-batch">改场次 / 镜号</button><small id="outline-count" aria-live="polite"></small></div></div>`+p.shots.map(s=>`<div class="outline-row"><input type="checkbox" data-select-shot="${esc(s.uid)}" aria-label="选择镜头 ${esc(shotLabel(s))}" title="按住 Shift 勾选连续镜头"><a href="#shot-${esc(s.uid)}" data-jump="${esc(s.uid)}" class="${active===s.uid?'active':''}">${esc(shotLabel(s))}<small>${esc(s.text.slice(0,24))}</small></a></div>`).join('');
  syncOutlineSelection();
  outline.scrollTop=scrollTop;
 }
@@ -162,13 +162,22 @@ function syncOutlineSelection(){
  for(const checkbox of $('#outline').querySelectorAll('[data-select-shot]'))
   checkbox.checked=outlineSelection.has(checkbox.dataset.selectShot);
  const count=outlineSelection.size;
- $('#outline-batch').disabled=$('#outline-clear').disabled=!count;
- $('#outline-count').textContent=count?'已选 '+count+' 镜':'Shift 可连续勾选';
+ const outline=$('#outline'), toggle=$('#outline-select');
+ outline.classList.toggle('is-selecting',outlineSelecting);
+ toggle.setAttribute('aria-pressed',String(outlineSelecting));
+ toggle.textContent=outlineSelecting?'退出':'多选';
+ outline.querySelector('.outline-tools').hidden=!outlineSelecting||!count;
+ $('#outline-count').textContent=count?'已选 '+count+' 镜':'';
 }
 $('#outline').addEventListener('click',e=>{
  const id=e.target.dataset.selectShot;
  if(e.target.id==='outline-batch'){openBatch(null,outlineSelection);return;}
- if(e.target.id==='outline-clear'){outlineSelection.clear();outlineAnchor='';syncOutlineSelection();return;}
+ if(e.target.id==='outline-select'){
+  outlineSelecting=!outlineSelecting;
+  if(!outlineSelecting){outlineSelection.clear();outlineAnchor='';}
+  syncOutlineSelection();
+  return;
+ }
  if(!id)return;
  const end=p.shots.findIndex(s=>s.uid===id);
  const anchor=e.shiftKey&&outlineAnchor?p.shots.findIndex(s=>s.uid===outlineAnchor):-1;
