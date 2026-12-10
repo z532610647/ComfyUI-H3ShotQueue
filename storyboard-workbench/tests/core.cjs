@@ -17,3 +17,15 @@ assert.ok(C.issues(p).some(i=>i.message==='未绑定生成参考图'));
 p.shots[0].bindings[0].role='end';assert.equal(C.issues(p).length,0);
 p.shots[0].voices=['missing'];assert.ok(C.issues(p).some(i=>i.message==='人物音频映射缺失'));
 console.log('核心校验通过：原文分镜、排序、命名、包路径、手绘隔离、声音映射。');
+const batchShots=[
+ {uid:'a',id:'001',scene:'05'},
+ {uid:'b',id:'051',scene:'',text:'原文',bindings:[{assetId:'img'}]},
+ {uid:'c',id:'017',scene:''},
+];
+const batchOptions={first:1,last:2,scene:'06',renumber:true,start:14,width:3,prefixScene:true};
+const batch=C.batchShotNumbers(batchShots,batchOptions);
+assert.deepEqual(batch.map(row=>[row.uid,row.scene,row.id]),[['b','06','06-014'],['c','06','06-015']]);
+assert.equal(batchShots[1].id,'051');
+assert.deepEqual(C.batchShotNumbers(batchShots,{...batchOptions,renumber:false}).map(row=>row.id),['051','017']);
+assert.throws(()=>C.batchShotNumbers(batchShots,{...batchOptions,start:1,prefixScene:false}),/001 已被/);
+assert.throws(()=>C.batchShotNumbers(batchShots,{...batchOptions,first:2,last:1}),/起止镜头/);

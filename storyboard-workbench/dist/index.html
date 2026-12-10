@@ -1,11 +1,28 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>分镜稿 · 连续文章工作台</title><link rel="stylesheet" href="style.css?v=shot-order-20261210"></head><body>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>分镜稿 · 连续文章工作台</title><link rel="stylesheet" href="style.css?v=batch-numbering-v1"></head><body>
 <header><div class="brand"><b>分镜稿</b><span>原文、参考、声音与导演说明，放在同一页</span></div><div class="toolbar"><button id="undo" disabled>撤销</button><button id="import">导入文档 / 项目包</button><button id="save-now" class="primary">立即保存</button><button id="projects-toggle">项目存储栏</button><button id="export-menu-open" title="导出项目文件或导演交接包">⇩ 导出</button></div></header>
-<div class="projectbar"><label class="project-name" for="title"><span>项目名称</span><input id="title" placeholder="点击修改项目名称"></label><button id="source-toggle">原文</button><button id="add-shot">＋ 新镜头</button><button id="library-toggle">素材库</button><span class="near-tools"><button id="previous-shot" title="上一镜">‹</button><select id="jump-shots" aria-label="跳到镜头"></select><button id="next-shot" title="下一镜">›</button></span><details class="more"><summary>更多</summary><div class="more-actions"><button id="new-project">新建空白项目</button><button id="import-text">粘贴原文 / 分镜</button><button id="restore-previous">恢复替换前稿件</button></div></details><span id="save-state">本机自动保存</span></div>
+<div class="projectbar"><label class="project-name" for="title"><span>项目名称</span><input id="title" placeholder="点击修改项目名称"></label><button id="source-toggle">原文</button><button id="add-shot">＋ 新镜头</button><button id="batch-number">批量编号</button><button id="library-toggle">素材库</button><span class="near-tools"><button id="previous-shot" title="上一镜">‹</button><select id="jump-shots" aria-label="跳到镜头"></select><button id="next-shot" title="下一镜">›</button></span><details class="more"><summary>更多</summary><div class="more-actions"><button id="new-project">新建空白项目</button><button id="import-text">粘贴原文 / 分镜</button><button id="restore-previous">恢复替换前稿件</button></div></details><span id="save-state">本机自动保存</span></div>
 <div id="status" role="status" aria-live="polite">正在打开本机稿件…</div><div class="example-bar" hidden><button id="load-example">打开第06场已关联稿</button><small>包含你已确认的图片与人物音频；导入前自动保存当前稿件，支持撤销。</small></div>
 <section id="projects-panel" hidden><div class="section-title"><h2>本机项目存储栏</h2><span class="near-tools"><button id="projects-trash">回收站</button><button id="save-copy">另存一份</button><button id="projects-close">收起</button></span></div><p>编辑自动缓存到本机，每份稿件都是可再次打开的独立项目。导出项目文件后也可重新导入编辑。</p><div id="projects-list"></div></section><main><nav id="outline" aria-label="镜头目录"></nav><article><section id="source-panel" hidden><div class="section-title"><h2>原始文章</h2><span class="near-tools"><button id="split-source" class="primary">按镜号拆分分镜</button><button id="selection-shot">将选中文字建为镜头</button><button id="source-close">收起</button></span></div><textarea id="source" aria-label="原始文章" placeholder="粘贴带镜号的文章会自动拆成分镜；也可点击“按镜号拆分分镜”。普通文章可选段建立镜头。"></textarea></section><div id="manuscript"></div><button id="add-last" class="add-last">＋ 在稿件末尾添加镜头</button></article>
 <aside id="library"><div class="library-title"><h2>素材库</h2><button id="library-close" class="library-close">收起</button><span class="near-tools"><button id="library-expand">加宽</button><button id="upload">＋ 添加</button><button id="clear-library" title="清空本稿全部素材和镜头引用，可撤销">清空素材</button></span></div><div class="tabs"><button data-tab="image" class="active">图片</button><button data-tab="audio">人物音频</button></div><input id="search" type="search" aria-label="搜索素材" placeholder="搜索文件或人物"><div id="library-drop">拖入图片或音频<br><small>同一文件只保存一份</small></div><div id="library-content"></div><p id="storage"></p></aside></main>
 <input id="media-files" type="file" accept="image/*,audio/*,.mp3,.wav,.m4a,.ogg,.flac" multiple hidden><input id="extra-files" type="file" multiple hidden><input id="document-file" type="file" accept=".docx,.txt,.md,.zip" hidden>
 <dialog id="export-menu"><h2>导出这份稿件</h2><p>两种文件都保留原图、声音及可恢复的编辑项目。</p><div class="export-options"><button id="backup">⇩ 项目文件 <small>做到一半也能保存，导入后继续编辑</small></button><button id="export">⇩ 导演交接包 <small>检查资料完整后，交给导演助手处理</small></button></div><button id="export-menu-close">关闭</button></dialog><dialog id="paste-dialog"><h2>粘贴原文或分镜</h2><p>已有“镜号06-001 / 镜头001”会按镜号分开；普通文章会保存到原文区，之后可选段建镜。</p><textarea id="paste-text"></textarea><div class="toolbar"><button id="paste-close">取消</button><button id="paste-apply" class="primary">导入到稿件</button></div></dialog>
 <dialog id="lightbox"><button id="preview-close">关闭原图</button><img id="preview-image" alt="原图"><p id="preview-name"></p></dialog>
+<dialog id="batch-dialog" aria-labelledby="batch-heading">
+<form id="batch-form">
+<h2 id="batch-heading">批量修改场次与镜号</h2>
+<div class="batch-fields">
+<label>起始镜头<select id="batch-first"></select></label>
+<label>结束镜头<select id="batch-last"></select></label>
+<label>统一场次<input id="batch-scene" placeholder="留空保留各镜场次"></label>
+<label class="batch-check"><input type="checkbox" id="batch-renumber" checked> 按当前排列连续编号</label>
+<label>起始镜号<input type="number" id="batch-start" min="1" step="1" value="1"></label>
+<label>补零位数<input type="number" id="batch-width" min="1" max="6" step="1" value="3"></label>
+<label class="batch-check"><input type="checkbox" id="batch-prefix"> 场次写入镜号（如 06-001）</label>
+</div>
+<p id="batch-status" role="status"></p>
+<ol id="batch-preview" aria-label="修改预览"></ol>
+<div class="near-tools"><button type="button" id="batch-cancel">取消</button><button id="batch-apply" class="primary" type="submit">应用修改</button></div>
+</form>
+</dialog>
 <dialog id="export-dialog"><h2>还有这些资料待补</h2><ul id="export-issues"></ul><p>补齐后再交付，或保存项目包继续编辑。</p><button id="issues-close">返回稿件</button></dialog>
-<script src="vendor/jszip.min.js"></script><script src="core.js?v=shot-order-20261210"></script><script src="app.js?v=shot-order-20261210"></script></body></html>
+<script src="vendor/jszip.min.js"></script><script src="core.js?v=batch-numbering-v1"></script><script src="app.js?v=batch-numbering-v1"></script></body></html>

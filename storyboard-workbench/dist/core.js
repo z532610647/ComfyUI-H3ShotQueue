@@ -26,8 +26,25 @@
   return [...frames, ...references];
  }
  function move(list,from,to){const out=[...list];const i=out.indexOf(from),j=out.indexOf(to);if(i<0||j<0||i===j)return out;out.splice(i,1);out.splice(j,0,from);return out;}
+ function batchShotNumbers(shots, {first,last,scene,renumber,start,width,prefixScene}){
+  if(!Number.isInteger(first)||!Number.isInteger(last)||first<0||last<first||last>=shots.length)
+   throw Error('请选择有效的起止镜头');
+  const count=last-first+1;
+  const sceneName=scene.trim();
+  if(renumber&&(!Number.isSafeInteger(start)||start<1||!Number.isSafeInteger(start+count-1)))
+   throw Error('起始镜号须为正整数');
+  if(renumber&&(!Number.isInteger(width)||width<1||width>6))throw Error('补零位数须为 1–6');
+  if(renumber&&prefixScene&&!sceneName)throw Error('请填写要用于镜号前缀的场次');
+  const used=new Set(renumber?shots.filter((_,i)=>i<first||i>last).map(shot=>shot.id.trim()):[]);
+  return shots.slice(first,last+1).map((shot,i)=>{
+   const nextScene=sceneName||shot.scene;
+   const id=renumber?(prefixScene?sceneName+'-':'')+String(start+i).padStart(width,'0'):shot.id;
+   if(used.has(id))throw Error('镜号 '+id+' 已被范围外的镜头使用，请调整编号或范围');
+   return {uid:shot.uid,oldId:shot.id,oldScene:shot.scene,id,scene:nextScene};
+  });
+ }
  function uniqueName(shots,prefix=''){let n=shots.length+1;while(shots.some(s=>s.id===prefix+String(n).padStart(3,'0')))n++;return prefix+String(n).padStart(3,'0');}
  function issues(project){const out=[],seen=new Set();for(const s of project.shots){if(!s.id.trim()||seen.has(s.id.trim()))out.push({uid:s.uid,message:'镜号为空或重复'});seen.add(s.id.trim());if(!s.text.trim())out.push({uid:s.uid,message:'未填写分镜原文'});const warning=routingWarning(s);if(warning)out.push({uid:s.uid,message:warning});const images=s.bindings.filter(b=>b.role!=='handdrawn');if(!images.length)out.push({uid:s.uid,message:'未绑定生成参考图'});if(images.length>7)out.push({uid:s.uid,message:'生成参考图超过7张'});for(const b of s.bindings)if(!project.media.some(a=>a.id===b.assetId))out.push({uid:s.uid,message:'引用的原图不存在'});for(const v of s.voices)if(!project.voices.some(a=>a.id===v))out.push({uid:s.uid,message:'人物音频映射缺失'});for(const [field,kind] of [['dialogue','audio'],['camera_video','video']])for(const ref of s[field]||[])if(!project.media.some(a=>a.id===ref.assetId&&a.kind===kind))out.push({uid:s.uid,message:'参考音频或视频缺失'});}return out;}
  function safePath(path){if(typeof path!=='string'||!path||path.startsWith('/')||path.includes('\\')||path.includes(':')||path.split('/').includes('..'))throw Error('包内路径不安全');return path;}
- const api={ROLES,effectiveRole,GENERATION_MODES,generationMode,route,routeLabel,routingWarning,estimateDuration,hasShotHeaders,parseScript,isReference,orderedBindings,move,uniqueName,issues,safePath};if(typeof module!=='undefined')module.exports=api;root.ManuscriptCore=api;
+ const api={ROLES,effectiveRole,GENERATION_MODES,generationMode,route,routeLabel,routingWarning,estimateDuration,hasShotHeaders,parseScript,isReference,orderedBindings,move,batchShotNumbers,uniqueName,issues,safePath};if(typeof module!=='undefined')module.exports=api;root.ManuscriptCore=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
