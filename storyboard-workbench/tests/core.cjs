@@ -29,3 +29,6 @@ assert.equal(batchShots[1].id,'051');
 assert.deepEqual(C.batchShotNumbers(batchShots,{...batchOptions,renumber:false}).map(row=>row.id),['051','017']);
 assert.throws(()=>C.batchShotNumbers(batchShots,{...batchOptions,start:1,prefixScene:false}),/001 已被/);
 assert.throws(()=>C.batchShotNumbers(batchShots,{...batchOptions,first:2,last:1}),/起止镜头/);
+const picked=C.batchShotNumbers(batchShots,{...batchOptions,selected:new Set(['c','a'])});
+assert.deepEqual(picked.map(row=>[row.uid,row.id]),[['a','06-014'],['c','06-015']]);
+assert.throws(()=>C.batchShotNumbers(batchShots,{...batchOptions,selected:new Set(['a','c']),start:51,prefixScene:false}),/051 已被/);

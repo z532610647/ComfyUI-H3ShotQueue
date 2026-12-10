@@ -26,17 +26,20 @@
   return [...frames, ...references];
  }
  function move(list,from,to){const out=[...list];const i=out.indexOf(from),j=out.indexOf(to);if(i<0||j<0||i===j)return out;out.splice(i,1);out.splice(j,0,from);return out;}
- function batchShotNumbers(shots, {first,last,scene,renumber,start,width,prefixScene}){
-  if(!Number.isInteger(first)||!Number.isInteger(last)||first<0||last<first||last>=shots.length)
+ function batchShotNumbers(shots, {first,last,selected,scene,renumber,start,width,prefixScene}){
+  if(!selected&&(!Number.isInteger(first)||!Number.isInteger(last)||first<0||last<first||last>=shots.length))
    throw Error('请选择有效的起止镜头');
-  const count=last-first+1;
+  const targets=selected?shots.filter(shot=>selected.has(shot.uid)):shots.slice(first,last+1);
+  if(!targets.length)throw Error('请勾选要修改的镜头');
+  const count=targets.length;
   const sceneName=scene.trim();
   if(renumber&&(!Number.isSafeInteger(start)||start<1||!Number.isSafeInteger(start+count-1)))
    throw Error('起始镜号须为正整数');
   if(renumber&&(!Number.isInteger(width)||width<1||width>6))throw Error('补零位数须为 1–6');
   if(renumber&&prefixScene&&!sceneName)throw Error('请填写要用于镜号前缀的场次');
-  const used=new Set(renumber?shots.filter((_,i)=>i<first||i>last).map(shot=>shot.id.trim()):[]);
-  return shots.slice(first,last+1).map((shot,i)=>{
+  const targetIds=new Set(targets.map(shot=>shot.uid));
+  const used=new Set(renumber?shots.filter(shot=>!targetIds.has(shot.uid)).map(shot=>shot.id.trim()):[]);
+  return targets.map((shot,i)=>{
    const nextScene=sceneName||shot.scene;
    const id=renumber?(prefixScene?sceneName+'-':'')+String(start+i).padStart(width,'0'):shot.id;
    if(used.has(id))throw Error('镜号 '+id+' 已被范围外的镜头使用，请调整编号或范围');

@@ -62,3 +62,13 @@ img[data-media-state="failed"]{cursor:pointer;outline:1px dashed #994d3f;outline
 #batch-preview li { padding:3px 0; overflow-wrap:anywhere; }
 #batch-preview:empty { display:none; }
 @media(max-width:540px) { .batch-fields { grid-template-columns:1fr; } }
+.outline-heading { position:sticky; top:0; z-index:1; padding:4px 0 6px; background:#edf0f3; }
+.outline-heading h2 { margin:2px 0 5px; }
+.outline-tools { display:flex; gap:4px; flex-wrap:wrap; }
+.outline-tools[hidden], .batch-fields label[hidden] { display:none; }
+.outline-tools button { font-size:12px; padding:4px 6px; white-space:nowrap; }
+.outline-tools small { flex-basis:100%; }
+.outline-row { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; }
+.outline-row input { cursor:pointer; margin:0 3px 0 1px; }
+.outline-row:has(input:checked) { background:#e4edf5; }
+.outline-row a { min-width:0; overflow-wrap:anywhere; padding-left:6px; }
