@@ -1,0 +1,124 @@
+"""Frame-grid planning and strict reference bindings, without ComfyUI."""
+import math
+import re
+
+FPS = 24
+TAG = re.compile(r"<\s*(Picture|Video|Audio)\s+(\d+)\s*>", re.I)
+
+def media(shot, key):
+    return [v for i, v in enumerate(shot.get(key, [])) if v and
+            (key != "images" or i >= len(shot.get("images_enabled", [])) or shot["images_enabled"][i])]
+
+def plan(shot, source_seconds, window, overlap, reference_limit=0):
+    seconds = shot.get("duration_seconds")
+    if seconds is None:
+        seconds = source_seconds or 5
+    if not 0 < seconds <= 149 or not 3 <= window <= 10 or overlap not in (5,22,39):
+        raise ValueError("目标时长须为 0–149 秒；窗口 3–10 秒；重叠 5、22 或 39 帧")
+    total = max(1, round(seconds * FPS))
+    cap = 5 + 17 * ((math.floor(window*FPS)-5)//17)
+    mode = shot.get("generation_mode","auto")
+    if mode not in ("auto","long","single"):
+        raise ValueError("generation_mode 必须为 auto、long 或 single")
+    if mode == "single" and seconds > 243/FPS:
+        raise ValueError("单段直出最多 10.125 秒；请缩短时长或改用分段")
+    is_long = mode == "long" or (mode == "auto" and (seconds > 10 or source_seconds > 10))
+    # A short shot keeps a single sample; the tighter cap applies to long takes.
+    limit = cap if is_long else 243
+    prompts = shot.get("segment_prompts", [])
+    if not isinstance(prompts, list) or any(not isinstance(p,str) or not p.strip() for p in prompts):
+        raise ValueError("segment_prompts 必须是非空文本组成的数组")
+    reference_seconds = min(source_seconds,reference_limit) if reference_limit else source_seconds
+    rows, cursor = [], 0
+    while cursor < total:
+        anchor = overlap if rows else 0
+        keep = min(total-cursor, limit-anchor)
+        raw = 5 + 17*max(0, math.ceil((anchor+keep-5)/17))
+        start = cursor-anchor
+        available = max(0, min(anchor+keep, math.floor(reference_seconds*FPS+1e-6)-start))
+        ref = available if available >= 5 else 0
+        # References below the H3 grid are edge-padded, not looped or retimed.
+        rows.append(dict(start=start, keep=keep, overlap=anchor, raw=raw, ref=ref))
+        cursor += keep
+    if prompts and len(prompts) != len(rows):
+        raise ValueError(f"需要 {len(rows)} 个分段提示词，实际 {len(prompts)} 个")
+    # Optional explicit roles; absent means preserve the original assignment.
+    # Indices refer to enabled source pictures, not generated continuation guides.
+    visuals = shot.get("segment_visuals")
+    pictures = media(shot,"images")
+    if visuals is not None and (not isinstance(visuals,list) or len(visuals) != len(rows)):
+        raise ValueError(f"分段用图设置需要 {len(rows)} 项")
+    for i, row in enumerate(rows):
+        if visuals is not None:
+            entry = visuals[i]
+            if not isinstance(entry,dict) or set(entry)-{"pictures","start","end"}:
+                raise ValueError(f"第 {i+1} 段用图只支持 pictures、start、end")
+            selected = entry.get("pictures")
+            if not isinstance(selected,list) or not selected or any(type(n) is not int or n<1 or n>len(pictures) for n in selected) or len(set(selected))!=len(selected):
+                raise ValueError(f"第 {i+1} 段 pictures 必须是已启用图片的有效编号且不重复")
+            row["segment_images"] = [pictures[n-1] for n in selected]
+            guides=[]
+            for role in ("start","end"):
+                n=entry.get(role)
+                if n is None: continue
+                if type(n) is not int or n not in selected:
+                    raise ValueError(f"第 {i+1} 段 {role} 必须是该段 pictures 已选择的原图编号")
+                # For continuation, the previous output tail is the true opening;
+                # an independently anchored still would overwrite its movement.
+                if role == "start" and i:
+                    row["start_reference"] = pictures[n-1]
+                    continue
+                frame=0 if role=="start" else row["overlap"]+row["keep"]-1
+                guides.append({"image":pictures[n-1],"frame":frame,"role":role})
+            row["frame_guides"]=guides
+        p = prompts[i] if prompts else (shot["prompt"] if i == 0 else shot.get("continuation_prompt",""))
+        if not isinstance(p,str):
+            raise ValueError("continuation_prompt 必须为字符串")
+        if i and not p.strip():
+            # No first-segment plot or numbered media references are carried forward.
+            p = ("Keep the same characters, camera and scene. Continue the motion already underway "
+                 "with natural follow-through. Do not replay dialogue, repeat actions, cut or reset.")
+        counts = {"picture": len(row.get("segment_images", media(shot,"images"))),
+                  "audio": len(media(shot,"audios")), "video": int(bool(row["ref"]))}
+        for kind, number in TAG.findall(p):
+            if not 1 <= int(number) <= counts[kind.lower()]:
+                raise ValueError(f"第 {i+1} 段引用 <{kind} {number}> 未绑定；可用 {kind} 数量：{counts[kind.lower()]}")
+        if i:
+            # Migration for the two exact continuation templates generated by
+            # the former queue. The previous tail is now an unnumbered guide.
+            p = p.replace(
+                "<Subject 1> is the continuous tail of the previous segment and its visible performer in <Picture 1>.",
+                "<Subject 1> is the performer or scene continued from the previous segment's native guide.")
+            p = p.replace(
+                "<Picture 1> is the current scene at the beginning of the previous generated tail, not a target pose.",
+                "The native opening guide contains the previous generated tail, not a new target pose.")
+            p += ("\nThe unnumbered opening guide is the previous generated tail. The numbered "
+                  "pictures are the selected references for this segment, in their assigned order. "
+                  "Continue existing balance, gaze, movement and camera velocity. "
+                  "Match the preceding exposure, white balance and interface colors. "
+                  "Do not reset, repeat the opening or cut.")
+            if not shot.get("final_audio"):
+                p += ("\nThe opening guide contains the previous picture and soundtrack. "
+                      "Continue from that already-spoken sound and motion; start this segment's "
+                      "new dialogue only after the guided opening has finished. Do not restart "
+                      "or speak the new line during the overlap.")
+            if counts["audio"]:
+                p += "\nUse the original audio references for each bound speaker’s timbre only. Do not repeat the reference recording or previously spoken lines."
+        if visuals is not None:
+            entry = visuals[i]
+            selected = entry["pictures"]
+            if entry.get("start") is not None:
+                local = selected.index(entry["start"]) + 1
+                p += (f"\n<Picture {local}> supplies the opening visual state. "
+                      + ("Continue the previous generated tail first; use this picture as an appearance reference, not a replacement for the continuity guide." if i else "It is also the explicitly guided opening frame."))
+            if entry.get("end") is not None:
+                local = selected.index(entry["end"]) + 1
+                p += f"\n<Picture {local}> supplies the explicitly guided ending frame; reach it through continuous motion."
+        if row["ref"]:
+            p += ("\n<Video 1> is only the current chronological motion window. "
+                  "Transfer motion timing, not source identity, composition or a new opening pose. "
+                  "Do not loop or replay the guide overlap.")
+        if row["ref"] and row["ref"] < row["keep"] + row["overlap"]:
+            p += f" The source ends at {row['ref']/FPS:.3f}s within this window; continue naturally after it."
+        row["prompt"] = p
+    return {"seconds":seconds,"source_seconds":source_seconds,"mode":"long" if is_long else "single","parts":rows}

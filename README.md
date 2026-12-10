@@ -6,6 +6,10 @@
 
 A ComfyUI custom node that replaces `MiniMaxH3ReferenceToVideo` with a sequential shot queue, shared reference assets, and JSON/ZIP project import. Requires an existing working MiniMax H3 workflow.
 
+## 分镜稿工作台与一镜到底分段队列
+
+[工作台安装与使用](storyboard-workbench/README.md)。下载仓库 ZIP 后，双击工作台目录里的 **打开分镜稿.cmd**。配套的 H3 一镜到底分段节点和示例工作流也在该目录。
+
 ## 安装
 
 在 ComfyUI 的 `custom_nodes` 目录执行：
