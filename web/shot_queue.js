@@ -252,8 +252,44 @@ async function editor(node) {
     for(const [value,label] of [['append','追加到现有镜头'],['replace','替换当前镜头清单']]){const option=element('option',label,importMode);option.value=value;}
     importMode.value='append';
     const importInput=element('input',undefined,importing);importInput.type='file';importInput.accept='.json,.zip';importInput.dataset.role='import-project';
-    importInput.onchange=async()=>{
-        const file=importInput.files?.[0];if(!file||uploading)return;
+    // Capture queue archives before ComfyUI tries to open them as workflows.
+    const dropKey = Symbol.for('h3.queue.projectDrop');
+    if (typeof window !== 'undefined' && !window[dropKey]) {
+        window[dropKey] = true;
+        const routeDrop = event => {
+            const panel = event.composedPath().find(el => typeof el[dropKey] === 'function');
+            const transfer = event.dataTransfer;
+            if (!panel || !transfer || !transfer.types.includes('Files')) return;
+            if (event.type === 'drop') {
+                const files = Array.from(transfer.files);
+                if (!files.some(file => /\.(zip|json)$/i.test(file.name))) return;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                panel[dropKey](files);
+            } else {
+                event.preventDefault();
+                transfer.dropEffect = 'copy';
+            }
+        };
+        window.addEventListener('dragover', routeDrop, true);
+        window.addEventListener('drop', routeDrop, true);
+    }
+    importing.title = '将一个 ZIP 或 JSON 拖到本队列面板即可导入';
+    dialog[dropKey] = files => {
+        importing.open = true;
+        if (files.length !== 1) {
+            info.textContent = '请一次只拖入一个 ZIP 或 JSON 镜头包。';
+            return;
+        }
+        importProject(files[0]);
+    };
+    importInput.onchange = () => importProject(importInput.files?.[0]);
+    async function importProject(file) {
+        if (!file) return;
+        if (uploading) {
+            info.textContent = '正在处理素材，请稍后重新导入。';
+            return;
+        }
         flush();uploading=true;persist();
         const mode=importMode.value;
         try {
@@ -269,7 +305,7 @@ async function editor(node) {
             info.textContent=`已导入 ${result.shots.length} 个镜头。请检查提示词与素材后运行。`;
         }catch(error){info.textContent=`导入失败：${error.message||error}`;}
         finally{uploading=false;persist();importInput.value='';}
-    };
+    }
     const results=element('details',undefined,dialog);results.open=true;
     const resultTitle=element('summary','生成结果（0）',results);
     const resultView=element('div',undefined,results);
